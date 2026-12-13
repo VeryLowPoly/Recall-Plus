@@ -36,6 +36,36 @@
   --shadow-float: 0 20px 60px -24px rgb(91 77 240 / 0.35), 0 0 0 1px rgb(21 20 31 / 0.04);
 }
 
+/* Dark mode: the same tokens with dark values. The app sets data-theme on
+   <html> from the saved choice, or from the system setting. */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --color-bg: #13121b;
+  --color-surface: #1b1a25;
+  --color-surface-2: #232230;
+  --color-raised: #2c2b3a;
+  --color-line: #292834;
+  --color-line-strong: #3a3947;
+  --color-fg: #f2f1f7;
+  --color-muted: #a7a5b6;
+  --color-faint: #807e91;
+  --color-accent: #6f60ff;
+  --color-accent-soft: #29244a;
+  --color-accent-deep: #9589ff;
+  --color-success: #2aa87c;
+  --color-success-soft: #0f2a22;
+  --color-warning: #d99a2b;
+  --color-warning-soft: #2b2314;
+  --color-danger: #e06054;
+  --color-danger-soft: #2e1917;
+  --color-info: #4b93e6;
+  --color-info-soft: #142235;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.05);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.07), 0 12px 40px -12px rgb(0 0 0 / 0.65);
+  --shadow-dialog: 0 0 0 1px rgb(255 255 255 / 0.07), 0 30px 80px -20px rgb(0 0 0 / 0.7);
+  --shadow-float: 0 20px 60px -24px rgb(111 96 255 / 0.4), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+
 @layer base {
   *,
   *::before,

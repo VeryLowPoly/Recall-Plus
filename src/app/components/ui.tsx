@@ -459,7 +459,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               exit={{ opacity: 0, y: 8, scale: 0.96 }}
               className={cx(
                 'pointer-events-auto rounded-control px-4 py-2.5 text-[13.5px] font-medium shadow-pop',
-                t.tone === 'danger' ? 'bg-danger text-white' : 'bg-fg text-white',
+                t.tone === 'danger' ? 'bg-danger text-white' : 'bg-fg text-bg',
               )}
             >
               {t.message}

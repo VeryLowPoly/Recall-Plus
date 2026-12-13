@@ -2,10 +2,19 @@ import { useState } from 'react'
 
 import { Avatar, Badge, Button, ConfirmDialog, useToast } from '../components/ui'
 import { api, useApiMutation, useMe } from '../lib/api'
+import { cx } from '../lib/cx'
+import { readTheme, saveTheme, type ThemeChoice } from '../lib/theme'
+
+const THEMES: [ThemeChoice, string][] = [
+  ['system', 'System'],
+  ['light', 'Light'],
+  ['dark', 'Dark'],
+]
 
 export function Settings() {
   const { data: me } = useMe()
   const toast = useToast()
+  const [theme, setTheme] = useState<ThemeChoice>(readTheme)
   const [confirm, setConfirm] = useState<'reset' | 'clear' | null>(null)
   const keys = ['me', 'decks', 'deck', 'stats']
   const reset = useApiMutation(() => api('/account/reset', { method: 'POST' }), keys, {
@@ -40,7 +49,7 @@ export function Settings() {
             me.capabilities.auth === 'freebuff' && (
               <a
                 href={`/auth/freebuff/signin?returnTo=${encodeURIComponent('/settings')}`}
-                className="inline-flex h-9 shrink-0 items-center rounded-control bg-fg px-3.5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#2a2838]"
+                className="inline-flex h-9 shrink-0 items-center rounded-control bg-fg px-3.5 text-[13.5px] font-medium text-bg transition-opacity hover:opacity-90"
               >
                 Sign in
               </a>
@@ -60,6 +69,35 @@ export function Settings() {
           </p>
         )}
         {me.capabilities.auth === 'development' && <p className="mt-2 text-[12.5px] text-faint">Sign in with Freebuff is not configured yet. Run the app with FREEBUFF_CLIENT_ID set to use real accounts.</p>}
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-[14px] font-semibold">Appearance</h2>
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-card bg-surface p-4 shadow-card">
+          <div className="min-w-0 flex-1">
+            <p className="text-[13.5px] font-medium">Theme</p>
+            <p className="text-[12.5px] text-muted">Follow your device, or pick light or dark.</p>
+          </div>
+          <div className="flex rounded-control bg-surface-2 p-0.5" role="group" aria-label="Theme">
+            {THEMES.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={theme === value}
+                onClick={() => {
+                  setTheme(value)
+                  saveTheme(value)
+                }}
+                className={cx(
+                  'h-8 rounded-[11px] px-3 text-[12.5px] font-medium transition-colors',
+                  theme === value ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg',
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section className="mt-8">

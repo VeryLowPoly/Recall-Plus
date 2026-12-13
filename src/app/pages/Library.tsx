@@ -64,19 +64,19 @@ export function Library() {
       {next && (
         <Link
           to={`/decks/${next.id}/learn`}
-          className="group mt-8 flex items-center gap-5 rounded-card bg-fg p-5 text-white shadow-float transition-transform hover:-translate-y-0.5 sm:p-6"
+          className="group mt-8 flex items-center gap-5 rounded-card bg-fg p-5 text-bg shadow-float transition-transform hover:-translate-y-0.5 sm:p-6"
         >
           <span className="grid size-14 shrink-0 place-items-center rounded-[18px] text-[20px] font-bold" style={{ background: `linear-gradient(135deg, hsl(${next.hue} 70% 60%), hsl(${next.hue + 30} 70% 48%))` }}>
             {next.title[0]?.toUpperCase()}
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[13px] text-white/60">{next.dueCount > 0 ? 'Continue where you left off' : 'Keep it fresh'}</span>
+            <span className="block text-[13px] text-bg/60">{next.dueCount > 0 ? 'Continue where you left off' : 'Keep it fresh'}</span>
             <span className="mt-0.5 block truncate text-[18px] font-semibold">{next.title}</span>
-            <span className="mt-0.5 block text-[13px] text-white/60">
+            <span className="mt-0.5 block text-[13px] text-bg/60">
               {next.dueCount > 0 ? `${next.dueCount} cards due` : `${next.cardCount} cards`}, about {Math.max(2, Math.ceil((next.dueCount || next.cardCount) / 5))} minutes
             </span>
           </span>
-          <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-white text-fg transition-transform group-hover:translate-x-0.5">
+          <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-bg text-fg transition-transform group-hover:translate-x-0.5">
             <ArrowRight className="size-4" />
           </span>
         </Link>

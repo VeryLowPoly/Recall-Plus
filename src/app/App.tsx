@@ -5,6 +5,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { Shell } from './components/Shell'
 import { forgetGuest } from './lib/guest'
 import { flushOffline } from './lib/offline/sync'
+import { applyTheme, readTheme } from './lib/theme'
 import { Spinner, ToastProvider } from './components/ui'
 import { ApiError, useMe } from './lib/api'
 import { Deck } from './pages/Deck'
@@ -22,6 +23,18 @@ import { Vocabulary, VocabularyGroup } from './pages/Vocabulary'
 import { Words } from './pages/Words'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 } } })
+
+/** Keeps the saved look, and follows the device while the choice is "System". */
+function ThemeBridge() {
+  useEffect(() => {
+    applyTheme(readTheme())
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = () => applyTheme(readTheme())
+    media.addEventListener('change', onChange)
+    return () => media.removeEventListener('change', onChange)
+  }, [])
+  return null
+}
 
 /** Sends changes saved on the device when the app starts and when the network returns. */
 function OfflineBridge() {
@@ -80,6 +93,7 @@ export function App() {
   return (
     <QueryClientProvider client={client}>
       <ToastProvider>
+        <ThemeBridge />
         <OfflineBridge />
         <BrowserRouter>
           <Gate />

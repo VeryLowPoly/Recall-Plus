@@ -16,9 +16,9 @@ export function SignIn() {
           <p className="mt-4 text-[16px] leading-relaxed text-muted">Flashcards, quizzes and matching games that schedule themselves around what you forget. Sign in to open your library.</p>
           <a
             href={`/auth/freebuff/signin?returnTo=${returnTo}`}
-            className="mt-8 inline-flex h-12 items-center gap-2 rounded-control bg-fg px-5 text-[15px] font-medium text-white transition-colors hover:bg-[#2a2838]"
+            className="mt-8 inline-flex h-12 items-center gap-2 rounded-control bg-fg px-5 text-[15px] font-medium text-bg transition-opacity hover:opacity-90"
           >
-            <span className="grid size-5 place-items-center rounded-[6px] bg-white text-[11px] font-bold text-fg">F</span>
+            <span className="grid size-5 place-items-center rounded-[6px] bg-bg text-[11px] font-bold text-fg">F</span>
             Sign in with Freebuff
             <ArrowRight className="size-4" />
           </a>
