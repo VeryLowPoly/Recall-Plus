@@ -19,12 +19,18 @@ async function sessionDays(db: D1Database, owner: string): Promise<Set<string>> 
 account.get('/me', async (c) => {
   const user = c.get('user')
   const db = c.get('db')
-  let row = await db.prepare(`SELECT seeded_at FROM users WHERE owner_sub = ?`).bind(user.sub).first<{ seeded_at: number | null }>()
+  let row = await db.prepare(`SELECT seeded_at, created_at FROM users WHERE owner_sub = ?`).bind(user.sub).first<{ seeded_at: number | null; created_at: number }>()
   if (!row) {
     // A new account starts empty: no sample decks, no due cards and no streak.
     // Settings can add the sample decks if the learner wants them.
     await db.prepare(`INSERT INTO users (owner_sub, created_at) VALUES (?, ?)`).bind(user.sub, now()).run()
-    row = { seeded_at: null }
+    row = { seeded_at: null, created_at: now() }
+  } else if (c.get('guest') && row.seeded_at && row.seeded_at - row.created_at < 5 * 60_000) {
+    // The first version furnished every guest with sample decks on their first
+    // visit. Clear that once, so an older guest also starts empty. A later
+    // restore from Settings is much later than the account was made, so it stays.
+    await clearUser(db, user.sub)
+    row.seeded_at = null
   }
   const body: Me = {
     user: { sub: user.sub, name: user.name, email: user.email, picture: user.picture },
