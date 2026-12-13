@@ -56,6 +56,61 @@ const SCHEMA = [
     created_at INTEGER NOT NULL
   )`,
   `CREATE INDEX IF NOT EXISTS sessions_owner ON sessions(owner_sub, created_at DESC)`,
+  // Japanese immersion: saved texts, known words, sentence cards and a review
+  // log. These are separate from decks and cards, so the original app is
+  // untouched.
+  `CREATE TABLE IF NOT EXISTS jp_sources (
+    id TEXT PRIMARY KEY,
+    owner_sub TEXT NOT NULL,
+    title TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'text',
+    text TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS jp_sources_owner ON jp_sources(owner_sub, created_at DESC)`,
+  `CREATE TABLE IF NOT EXISTS jp_known (
+    owner_sub TEXT NOT NULL,
+    lemma TEXT NOT NULL,
+    state TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (owner_sub, lemma)
+  )`,
+  `CREATE TABLE IF NOT EXISTS jp_cards (
+    id TEXT PRIMARY KEY,
+    owner_sub TEXT NOT NULL,
+    lemma TEXT NOT NULL,
+    reading TEXT NOT NULL DEFAULT '',
+    meaning TEXT NOT NULL DEFAULT '',
+    pos TEXT NOT NULL DEFAULT '[]',
+    word TEXT NOT NULL DEFAULT '',
+    sentence TEXT NOT NULL DEFAULT '',
+    source_title TEXT,
+    source_id TEXT,
+    pitch TEXT,
+    state INTEGER NOT NULL DEFAULT 0,
+    due INTEGER NOT NULL,
+    stability REAL NOT NULL DEFAULT 0,
+    difficulty REAL NOT NULL DEFAULT 0,
+    reps INTEGER NOT NULL DEFAULT 0,
+    lapses INTEGER NOT NULL DEFAULT 0,
+    last_review INTEGER,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE UNIQUE INDEX IF NOT EXISTS jp_cards_lemma ON jp_cards(owner_sub, lemma)`,
+  `CREATE INDEX IF NOT EXISTS jp_cards_due ON jp_cards(owner_sub, due)`,
+  `CREATE TABLE IF NOT EXISTS jp_reviews (
+    id TEXT PRIMARY KEY,
+    owner_sub TEXT NOT NULL,
+    card_id TEXT NOT NULL,
+    rating INTEGER NOT NULL,
+    reviewed_at INTEGER NOT NULL,
+    elapsed_days REAL NOT NULL DEFAULT 0,
+    scheduled_days REAL NOT NULL DEFAULT 0,
+    state INTEGER NOT NULL DEFAULT 0,
+    stability REAL,
+    difficulty REAL
+  )`,
+  `CREATE INDEX IF NOT EXISTS jp_reviews_owner ON jp_reviews(owner_sub, reviewed_at DESC)`,
 ]
 
 const ready = new WeakMap<D1Database, Promise<void>>()

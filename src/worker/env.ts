@@ -10,6 +10,9 @@ export interface Env {
   FREEBUFF_CLIENT_ID?: string
   FREEBUFF_ISSUER?: string
   APP_ORIGIN?: string
+  // Local development only: one extra origin (for example a cloud preview)
+  // that may use the development user. Set it in .dev.vars, never on a site.
+  DEV_ORIGIN?: string
 }
 
 export type Variables = {

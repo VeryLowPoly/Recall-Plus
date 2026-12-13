@@ -25,6 +25,15 @@ test('only an entirely unconfigured loopback preview gets a development user', a
   }
 })
 
+test('a configured development origin may use the development user behind a proxy', () => {
+  const env = { DEV_ORIGIN: 'https://preview.example' }
+  const proxied = new Request('http://10.0.0.5:3000/api/me', { headers: { referer: 'https://preview.example/' } })
+  expect(authMode(env, proxied)).toBe('development')
+  const post = new Request('http://10.0.0.5:3000/api/me', { method: 'POST', headers: { origin: 'https://preview.example' } })
+  expect(appOrigin(env, post)).toBe('https://preview.example')
+  expect(authMode(env, new Request('https://other.example/'))).toBe('off')
+})
+
 test('configured auth uses the canonical origin and reuses its SDK instance', () => {
   const env = {
     FREEBUFF_CLIENT_ID: 'test-client',

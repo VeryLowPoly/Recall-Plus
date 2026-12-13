@@ -31,6 +31,15 @@ export function Shell() {
               <NavLink to="/" end className={({ isActive }) => cx(link, isActive ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg')}>
                 Library
               </NavLink>
+              <NavLink to="/read" className={({ isActive }) => cx(link, isActive ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg')}>
+                Immerse
+              </NavLink>
+              <NavLink to="/jp/vocab" className={({ isActive }) => cx(link, isActive ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg')}>
+                Vocabulary
+              </NavLink>
+              <NavLink to="/jp/words" className={({ isActive }) => cx(link, isActive ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg')}>
+                Words
+              </NavLink>
               <NavLink to="/stats" className={({ isActive }) => cx(link, isActive ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg')}>
                 Progress
               </NavLink>
@@ -49,14 +58,24 @@ export function Shell() {
           </div>
         </div>
       </header>
-      <main className="mx-auto max-w-[1120px] px-5 py-8 sm:px-8 sm:py-10">
+      {/* On phones the fixed tab bar covers the end of the page: leave room for it. */}
+      <main className="mx-auto max-w-[1120px] px-5 pt-8 pb-28 sm:px-8 sm:py-10">
         <Outlet />
       </main>
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-2 border-t border-line bg-bg/90 p-2 backdrop-blur-xl sm:hidden">
-        <NavLink to="/" end className={({ isActive }) => cx('flex h-11 items-center justify-center rounded-control text-[14px] font-medium', isActive ? 'bg-surface shadow-card' : 'text-muted')}>
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-bg/90 p-2 backdrop-blur-xl sm:hidden">
+        <NavLink to="/" end className={({ isActive }) => cx('flex h-11 items-center justify-center rounded-control text-[13.5px] font-medium', isActive ? 'bg-surface shadow-card' : 'text-muted')}>
           Library
         </NavLink>
-        <NavLink to="/stats" className={({ isActive }) => cx('flex h-11 items-center justify-center rounded-control text-[14px] font-medium', isActive ? 'bg-surface shadow-card' : 'text-muted')}>
+        <NavLink to="/read" className={({ isActive }) => cx('flex h-11 items-center justify-center rounded-control text-[13.5px] font-medium', isActive ? 'bg-surface shadow-card' : 'text-muted')}>
+          Immerse
+        </NavLink>
+        <NavLink to="/jp/vocab" className={({ isActive }) => cx('flex h-11 items-center justify-center rounded-control text-[13.5px] font-medium', isActive ? 'bg-surface shadow-card' : 'text-muted')}>
+          Vocab
+        </NavLink>
+        <NavLink to="/jp/review" className={({ isActive }) => cx('flex h-11 items-center justify-center rounded-control text-[13.5px] font-medium', isActive ? 'bg-surface shadow-card' : 'text-muted')}>
+          Review
+        </NavLink>
+        <NavLink to="/stats" className={({ isActive }) => cx('flex h-11 items-center justify-center rounded-control text-[13.5px] font-medium', isActive ? 'bg-surface shadow-card' : 'text-muted')}>
           Progress
         </NavLink>
       </nav>

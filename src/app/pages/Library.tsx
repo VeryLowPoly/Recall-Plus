@@ -5,11 +5,13 @@ import { Link, useNavigate } from 'react-router'
 import { DeckCard } from '../components/DeckCard'
 import { Button, Dialog, EmptyState, Field, Input, Skeleton, Textarea, useFieldId, useToast } from '../components/ui'
 import { api, useApiMutation, useDecks, useMe } from '../lib/api'
+import { useJpOverview } from '../lib/jp/api'
 import type { Deck } from '../../shared/types'
 
 export function Library() {
   const { data: me } = useMe()
   const { data, isLoading } = useDecks()
+  const { data: jp } = useJpOverview()
   const [creating, setCreating] = useState(false)
   const decks = data?.items ?? []
   const due = decks.reduce((n, d) => n + d.dueCount, 0)
@@ -32,6 +34,32 @@ export function Library() {
           New deck
         </Button>
       </div>
+
+      {jp && (
+        <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-card bg-surface p-5 shadow-card">
+          <div>
+            <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-faint">日本語 · Japanese</p>
+            <p className="mt-1 text-[18px] font-semibold">
+              {jp.due > 0 ? `${jp.due} ${jp.due === 1 ? 'card' : 'cards'} due for review` : 'No Japanese cards due'}
+            </p>
+            <p className="mt-0.5 text-[13px] text-muted">
+              {jp.cards} cards · {jp.knownWords} words known · {jp.reviewsToday} reviewed today
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to="/jp/review" className="inline-flex h-9 items-center gap-1.5 rounded-control bg-accent px-3.5 text-[13.5px] font-medium text-white hover:bg-accent-deep">
+              Review
+              {jp.due > 0 && <span className="rounded-[7px] bg-white/20 px-1.5 text-[12px] tabular-nums">{jp.due}</span>}
+            </Link>
+            <Link to="/read" className="inline-flex h-9 items-center rounded-control border border-line-strong bg-surface px-3.5 text-[13.5px] font-medium shadow-card hover:bg-surface-2">
+              Immerse
+            </Link>
+            <Link to="/jp/words" className="inline-flex h-9 items-center rounded-control px-3 text-[13.5px] font-medium text-muted hover:bg-surface-2 hover:text-fg">
+              Words
+            </Link>
+          </div>
+        </section>
+      )}
 
       {next && (
         <Link

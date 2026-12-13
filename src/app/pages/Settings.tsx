@@ -79,6 +79,18 @@ export function Settings() {
           </div>
           <div className="flex items-center gap-3 p-4">
             <span className="min-w-0 flex-1">
+              <span className="block text-[13.5px] font-medium">Export Japanese cards</span>
+              <span className="block text-[12.5px] text-muted">A CSV file with word, reading, meaning, sentence and source. It imports into Anki.</span>
+            </span>
+            <a
+              href="/api/jp/export.csv"
+              className="inline-flex h-9 shrink-0 items-center rounded-control border border-line-strong bg-surface px-3.5 text-[13.5px] font-medium shadow-card hover:bg-surface-2"
+            >
+              Download
+            </a>
+          </div>
+          <div className="flex items-center gap-3 p-4">
+            <span className="min-w-0 flex-1">
               <span className="block text-[13.5px] font-medium">Clear library</span>
               <span className="block text-[12.5px] text-muted">Deletes every deck, card and session. This cannot be undone.</span>
             </span>
@@ -87,6 +99,16 @@ export function Settings() {
             </Button>
           </div>
         </div>
+      </section>
+
+      <section className="mt-8">
+        <h2 className="text-[14px] font-semibold">Dictionary data</h2>
+        <p className="mt-3 rounded-card bg-surface p-4 text-[12.5px] leading-relaxed text-muted shadow-card">
+          Words come from JMdict and kanji from KANJIDIC2 (Electronic Dictionary Research and Development Group, CC BY-SA 4.0). Pitch accent comes
+          from Kanjium (CC BY-SA 4.0). The tokenizer uses kuromoji with IPADIC (Apache 2.0). The common word order comes from wordfreq (CC BY-SA 4.0)
+          and the example sentences from Tatoeba (CC BY 2.0 FR). Trimmed copies of these files ship with the app. They are free to use and share under
+          the same licences.
+        </p>
       </section>
 
       <ConfirmDialog open={confirm === 'reset'} onClose={() => setConfirm(null)} onConfirm={() => reset.mutate(undefined)} loading={reset.isPending} title="Restore sample decks?" description="Your current decks and progress are replaced." confirmLabel="Restore" />

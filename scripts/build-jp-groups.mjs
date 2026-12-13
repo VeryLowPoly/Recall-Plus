@@ -1,0 +1,146 @@
+// Builds the themed vocabulary groups: nouns such as days, animals and food,
+// each with example sentences where the word is the only group word.
+// Run once, commit the output in public/dict/. No network access is needed at
+// runtime.
+//
+// Sources (all free):
+//   Group word lists      scripts/data/jp-groups.json, edited by hand
+//   Word forms, readings  JMdict common (already in public/dict/words.json)
+//   Frequency deck        public/dict/study.json (to count other study words)
+//   Example sentences     Tatoeba Japanese sentences, CC BY 2.0 FR
+//   Tokenizer             kuromoji IPADIC, Apache 2.0
+import { execFileSync } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const require = createRequire(import.meta.url)
+const kuromoji = require('@sglkc/kuromoji')
+
+const root = new URL('..', import.meta.url).pathname
+const out = join(root, 'public', 'dict')
+const tmp = '/tmp/jp-study'
+mkdirSync(out, { recursive: true })
+mkdirSync(tmp, { recursive: true })
+
+const HOW_MANY_EXAMPLES = 2
+
+// 1. Sentence source: Tatoeba Japanese sentences, one per line.
+const tsvBz2 = join(tmp, 'jpn.tsv.bz2')
+if (!existsSync(tsvBz2)) {
+  console.log('downloading Tatoeba Japanese sentences')
+  execFileSync('curl', ['-sL', '--max-time', '240', '-o', tsvBz2, 'https://downloads.tatoeba.org/exports/per_language/jpn/jpn_sentences.tsv.bz2'])
+}
+const tsv = join(tmp, 'jpn.tsv')
+if (!existsSync(tsv)) execFileSync('bash', ['-c', `bunzip2 -dc ${tsvBz2} > ${tsv}`])
+const sentences = []
+for (const line of readFileSync(tsv, 'utf8').split('\n')) {
+  const parts = line.split('\t')
+  if (parts.length < 3 || parts[1] !== 'jpn' || !parts[2]) continue
+  sentences.push(parts[2].trim())
+}
+
+// 2. Dictionary entries and the frequency deck.
+const words = JSON.parse(readFileSync(join(out, 'words.json'), 'utf8'))
+// Every dictionary entry that can be written with a form, so a homograph such
+// as 象 (ぞう, elephant) beats 象 (しょう, shape) when the group says so.
+const entriesByForm = new Map()
+const addForm = (form, word) => {
+  const list = entriesByForm.get(form) ?? []
+  if (!list.includes(word)) list.push(word)
+  entriesByForm.set(form, list)
+}
+for (const word of words) {
+  for (const form of word.k) addForm(form, word)
+  if (word.k.length === 0) for (const form of word.r) addForm(form, word)
+}
+const byForm = new Map()
+for (const [form, list] of entriesByForm) byForm.set(form, list[0])
+const deck = new Set(JSON.parse(readFileSync(join(out, 'study.json'), 'utf8')).map((word) => word.k))
+const groups = JSON.parse(readFileSync(join(root, 'scripts', 'data', 'jp-groups.json'), 'utf8'))
+
+const tokenizer = await new Promise((resolve, reject) => {
+  kuromoji.builder({ dicPath: join(root, 'node_modules', '@sglkc', 'kuromoji', 'dict') }).build((error, built) => (error ? reject(error) : resolve(built)))
+})
+
+const JAPANESE = /^[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff01-\uff60\u3005\u30fc、。！？「」…]+$/
+const CONTENT = new Set(['名詞', '動詞', '形容詞', '形容動詞', '副詞'])
+// Sentences with these are not useful for a beginner's card.
+const UNSUITABLE = ['しょんべん', 'うんこ', 'おしっこ', 'ちんこ', 'セックス', '殺す']
+
+function entryFor(form, reading) {
+  const list = entriesByForm.get(form) ?? []
+  const word = (reading && list.find((entry) => entry.r.includes(reading))) || list[0]
+  if (!word || (word.k.length > 0 ? word.k[0] : word.r[0]) !== form || word.m.length === 0) return null
+  return {
+    k: form,
+    r: reading && word.r.includes(reading) ? reading : (word.r[0] ?? ''),
+    p: word.p,
+    m: word.m.slice(0, 3).join('; ').slice(0, 120),
+    e: [],
+  }
+}
+
+// 3. Tokenize each usable sentence once: short, no names, and only common
+// dictionary words.
+const parsed = []
+for (const text of sentences) {
+  if (text.length < 6 || text.length > 32) continue
+  if (!JAPANESE.test(text) || !/[。！？]$/.test(text)) continue
+  if (UNSUITABLE.some((word) => text.includes(word))) continue
+  const tokens = tokenizer.tokenize(text)
+  if (tokens.some((token) => token.pos_detail_1 === '固有名詞' || token.word_type === 'UNKNOWN')) continue
+  const contentAll = tokens.filter((token) => CONTENT.has(token.pos) && token.pos_detail_1 !== '非自立' && token.basic_form !== '*')
+  if (contentAll.length < 2) continue
+  if (!contentAll.every((token) => byForm.has(token.basic_form))) continue
+  const content = contentAll.map((token) => ({ surface: token.surface_form, base: token.basic_form }))
+  parsed.push({ text, content, easy: content.every((token) => deck.has(token.base)) ? 1 : 0 })
+}
+console.log(`usable example sentences  ${parsed.length}`)
+
+// 4. For each group word, keep the easiest sentences where it is the only
+// group word in the sentence.
+const result = []
+const dropped = []
+for (const group of groups) {
+  const items = []
+  for (const entry of group.words) {
+    const [form, reading] = entry.split('|')
+    if (items.some((item) => item.k === form)) continue
+    const word = entryFor(form, reading)
+    if (!word) {
+      dropped.push(entry)
+      continue
+    }
+    items.push(word)
+  }
+  const inGroup = new Set(items.map((word) => word.k))
+  for (const sentence of parsed) {
+    const targets = sentence.content.filter((token) => inGroup.has(token.base))
+    if (targets.length !== 1) continue
+    const target = targets[0]
+    const word = items.find((item) => item.k === target.base)
+    if (!word || word.e.length >= HOW_MANY_EXAMPLES * 4) continue
+    if (word.e.some((example) => example.t === sentence.text)) continue
+    const others = []
+    for (const token of sentence.content) {
+      if (token === target) continue
+      if (deck.has(token.base) && !others.includes(token.base)) others.push(token.base)
+    }
+    word.e.push({ t: sentence.text, w: target.surface, l: others, easy: sentence.easy })
+  }
+  for (const word of items) {
+    word.e.sort((a, b) => b.easy - a.easy || a.l.length - b.l.length || a.t.length - b.t.length)
+    word.e = word.e.map(({ t, w, l }) => ({ t, w, l })).slice(0, HOW_MANY_EXAMPLES)
+  }
+  const kept = items.filter((word) => word.e.length > 0)
+  for (const word of items) if (word.e.length === 0) dropped.push(word.k)
+  result.push({ id: group.id, title: group.title, words: kept })
+}
+
+writeFileSync(join(out, 'groups.json'), JSON.stringify(result))
+const bytes = readFileSync(join(out, 'groups.json')).length
+const total = result.reduce((sum, group) => sum + group.words.length, 0)
+console.log(`groups.json  ${result.length} groups, ${total} words  ${(bytes / 1e3).toFixed(1)} KB`)
+for (const group of result) console.log(`${group.title}: ${group.words.map((word) => word.k).join(' ')}`)
+if (dropped.length > 0) console.log(`dropped (no dictionary entry or no sentence): ${[...new Set(dropped)].join(' ')}`)

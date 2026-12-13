@@ -43,6 +43,37 @@ restore or clear them.
 - `src/styles.css` holds the design tokens. Everything rounded is a squircle
   via `corner-shape`; true circles use the `round` class.
 
+## Japanese immersion
+
+`/read` takes pasted Japanese or an `.srt`/`.vtt` file. A kuromoji tokenizer runs
+in the browser, so the reader can show furigana and colour each word as known,
+learning or unknown. A click opens a lookup with the dictionary form, reading,
+part of speech, English meanings, pitch accent and kanji detail. From there the
+learner can make a sentence card, which goes into `/jp/review` and is scheduled
+with FSRS-5 (`src/shared/fsrs.ts`). `/jp/words` lists cards and known words,
+shows the 常用 kanji used in them and exports everything as CSV. Known words
+count towards the header streak, and the Japanese numbers appear on Progress.
+
+The offline data in `public/dict` is built once by `bun run dict:build` from
+JMdict common-only, KANJIDIC2, Kanjium pitch accents and the kuromoji IPADIC
+dictionary. The output is committed, so running and deploying the app needs no
+download. Licences are in `public/dict/LICENCE.txt` and in Settings.
+
+When nothing is due, "Study more" on `/jp/review` adds five new words from the
+most common Japanese words, in frequency order. Each card gets a short example
+sentence from Tatoeba whose other words are already known, so the card has one
+new word. `bun run dict:study` rebuilds that deck (`public/dict/study.json`)
+from `scripts/data/jp-frequency.txt` (a wordfreq snapshot), Tatoeba Japanese
+sentences and the committed dictionary.
+
+The Vocabulary tab (`/jp/vocab`) lists themed noun groups such as days of the
+week, animals and math. Each group shows its words with an example sentence
+where that word is the only group word, and a button adds the words the learner
+lacks as cards. `bun run dict:groups` rebuilds `public/dict/groups.json` from
+the hand-written lists in `scripts/data/jp-groups.json`, the same Tatoeba
+sentences and the dictionary. Write `象|ぞう` in a list to choose a reading when
+a word has more than one.
+
 ## Security notes
 
 Every `/api/*` route requires a signed-in user and scopes queries by

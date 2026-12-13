@@ -9,8 +9,11 @@ import type { Me, Stats } from '../../shared/types'
 export const account = new Hono<AppContext>()
 
 async function sessionDays(db: D1Database, owner: string): Promise<Set<string>> {
-  const rows = await db.prepare(`SELECT DISTINCT date(created_at / 1000, 'unixepoch') AS day FROM sessions WHERE owner_sub = ?`).bind(owner).all<{ day: string }>()
-  return new Set(rows.results.map((r) => r.day))
+  const [sessions, reviews] = await db.batch([
+    db.prepare(`SELECT DISTINCT date(created_at / 1000, 'unixepoch') AS day FROM sessions WHERE owner_sub = ?`).bind(owner),
+    db.prepare(`SELECT DISTINCT date(reviewed_at / 1000, 'unixepoch') AS day FROM jp_reviews WHERE owner_sub = ?`).bind(owner),
+  ])
+  return new Set([...(sessions.results as { day: string }[]), ...(reviews.results as { day: string }[])].map((row) => row.day))
 }
 
 account.get('/me', async (c) => {

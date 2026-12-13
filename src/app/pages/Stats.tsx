@@ -4,11 +4,13 @@ import { Link } from 'react-router'
 
 import { Card, Skeleton } from '../components/ui'
 import { useStats } from '../lib/api'
+import { useJpOverview } from '../lib/jp/api'
 import { cx } from '../lib/cx'
 import { relativeTime } from '../lib/format'
 
 export function StatsPage() {
   const { data, isLoading } = useStats()
+  const { data: jp } = useJpOverview()
 
   if (isLoading || !data) {
     return (
@@ -31,6 +33,8 @@ export function StatsPage() {
   for (let i = 0; i < data.days.length; i += 7) weeks.push(data.days.slice(i, i + 7))
   const maxSessions = Math.max(1, ...data.days.map((d) => d.sessions))
   const accuracyDays = data.days.slice(-28)
+  const jpDays = jp?.days.slice(-28) ?? []
+  const maxJp = Math.max(1, ...jpDays.map((day) => day.reviews))
 
   return (
     <div>
@@ -93,6 +97,40 @@ export function StatsPage() {
           </div>
         </Card>
       </div>
+
+      {jp && (
+        <Card className="mt-3 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[14px] font-semibold">Japanese immersion</h2>
+            <Link to="/jp/words" className="text-[12.5px] font-medium text-accent">
+              All words
+            </Link>
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-3">
+            {[
+              ['Words known', `${jp.knownWords}`],
+              ['Retention', `${jp.retention}%`],
+              ['Due now', `${jp.due}`],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <p className="text-[20px] font-bold tabular-nums">{value}</p>
+                <p className="text-[12px] text-muted">{label}</p>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex h-[88px] items-end gap-1">
+            {jpDays.map((day) => (
+              <div key={day.date} className="flex h-full flex-1 flex-col justify-end" title={`${day.date}: ${day.reviews} reviews`}>
+                <div
+                  className={cx('rounded-[4px]', day.reviews === 0 ? 'bg-surface-2' : 'bg-accent')}
+                  style={{ height: `${day.reviews === 0 ? 4 : Math.max(8, (day.reviews / maxJp) * 100)}%` }}
+                />
+              </div>
+            ))}
+          </div>
+          <p className="mt-1 text-[12px] text-faint">Reviews per day, last 4 weeks · {jp.cards} cards · {jp.reviewsToday} today</p>
+        </Card>
+      )}
 
       <div className="mt-3 grid gap-3 lg:grid-cols-2">
         <Card className="p-5">

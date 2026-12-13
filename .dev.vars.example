@@ -5,3 +5,6 @@
 FREEBUFF_CLIENT_ID=
 FREEBUFF_ISSUER=https://freebuff.com/oidc
 APP_ORIGIN=http://localhost:5173
+# Optional: one more origin that may use the development user, such as a
+# cloud preview URL. Leave it empty on a deployed site.
+DEV_ORIGIN=
