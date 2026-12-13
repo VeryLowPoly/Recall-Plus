@@ -19,13 +19,13 @@ bun run build      # dist/client (assets) + dist/study/index.js (Worker)
 
 On localhost without a `FREEBUFF_CLIENT_ID`, the app signs you in as a local
 development user so everything works before auth is provisioned. A new
-account is seeded with three sample decks and some history; Settings can
-restore or clear them.
+account starts empty: no decks, no due cards and no streak. Settings can add
+the three sample decks or clear everything.
 
 A visitor does not need an account to begin. On first launch the app makes a
 random guest id and saves it in the browser (`localStorage`, key
 `recall.guest`). Every request sends it in the `x-recall-guest` header, so the
-guest has no expiry and the app opens at the library. The server also sets a
+guest has no expiry and the app opens at an empty library. The server also sets a
 `recall_guest` cookie as a fallback for links that cannot send headers. Settings
 offers optional sign-in. Signing in from the same browser moves the guest's
 decks, cards, reviews and Japanese cards to the account, then deletes the guest

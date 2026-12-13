@@ -21,10 +21,10 @@ account.get('/me', async (c) => {
   const db = c.get('db')
   let row = await db.prepare(`SELECT seeded_at FROM users WHERE owner_sub = ?`).bind(user.sub).first<{ seeded_at: number | null }>()
   if (!row) {
+    // A new account starts empty: no sample decks, no due cards and no streak.
+    // Settings can add the sample decks if the learner wants them.
     await db.prepare(`INSERT INTO users (owner_sub, created_at) VALUES (?, ?)`).bind(user.sub, now()).run()
-    // First visit: furnish the library with sample decks and some history.
-    await seedUser(db, user.sub)
-    row = { seeded_at: now() }
+    row = { seeded_at: null }
   }
   const body: Me = {
     user: { sub: user.sub, name: user.name, email: user.email, picture: user.picture },
