@@ -29,12 +29,23 @@ export function Settings() {
       <section className="mt-8">
         <h2 className="text-[14px] font-semibold">Account</h2>
         <div className="mt-3 flex items-center gap-4 rounded-card bg-surface p-4 shadow-card">
-          <Avatar name={me.user.name ?? me.user.email ?? 'You'} hue={250} src={me.user.picture} size={48} />
+          <Avatar name={me.guest ? 'Guest' : me.user.name ?? me.user.email ?? 'You'} hue={250} src={me.user.picture} size={48} />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[15px] font-medium">{me.user.name ?? 'Signed in'}</p>
-            {me.user.email && <p className="truncate text-[13px] text-muted">{me.user.email}</p>}
+            <p className="truncate text-[15px] font-medium">{me.guest ? 'Guest' : me.user.name ?? 'Signed in'}</p>
+            <p className="truncate text-[13px] text-muted">
+              {me.guest ? 'Progress is saved on this device.' : me.user.email ?? 'Signed in'}
+            </p>
           </div>
-          {me.capabilities.auth === 'freebuff' ? (
+          {me.guest ? (
+            me.capabilities.auth === 'freebuff' && (
+              <a
+                href={`/auth/freebuff/signin?returnTo=${encodeURIComponent('/settings')}`}
+                className="inline-flex h-9 shrink-0 items-center rounded-control bg-fg px-3.5 text-[13.5px] font-medium text-white transition-colors hover:bg-[#2a2838]"
+              >
+                Sign in
+              </a>
+            )
+          ) : me.capabilities.auth === 'freebuff' ? (
             <form method="post" action="/auth/freebuff/signout">
               <input type="hidden" name="returnTo" value="/" />
               <Button type="submit">Sign out</Button>
@@ -43,6 +54,11 @@ export function Settings() {
             <Badge tone="warning">Development user</Badge>
           )}
         </div>
+        {me.guest && me.capabilities.auth === 'freebuff' && (
+          <p className="mt-2 text-[12.5px] text-faint">
+            Sign in to use this progress on other devices. Your cards and reviews come with you. No password is needed.
+          </p>
+        )}
         {me.capabilities.auth === 'development' && <p className="mt-2 text-[12.5px] text-faint">Sign in with Freebuff is not configured yet. Run the app with FREEBUFF_CLIENT_ID set to use real accounts.</p>}
       </section>
 

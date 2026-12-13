@@ -18,6 +18,8 @@ export interface Env {
 export type Variables = {
   user: FreebuffUser
   db: D1Database
+  // True when the request is served for an account-free guest.
+  guest: boolean
 }
 
 export type AppContext = { Bindings: Env; Variables: Variables }

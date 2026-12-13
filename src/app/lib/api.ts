@@ -1,6 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import type { Card, Deck, Me, Session, SessionResult, Stats, StudyMode } from '../../shared/types'
+import { GUEST_HEADER, guestKey } from './guest'
+import { isOfflineProblem, readOffline, remember, writeOffline } from './offline/http'
 
 export class ApiError extends Error {
   constructor(
@@ -12,12 +14,18 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+async function request<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
   const { json, ...rest } = init ?? {}
+  const guest = guestKey()
   const response = await fetch(`/api${path}`, {
     credentials: 'same-origin',
     ...rest,
-    headers: { accept: 'application/json', ...(json !== undefined ? { 'content-type': 'application/json' } : {}), ...(rest.headers ?? {}) },
+    headers: {
+      accept: 'application/json',
+      ...(guest ? { [GUEST_HEADER]: guest } : {}),
+      ...(json !== undefined ? { 'content-type': 'application/json' } : {}),
+      ...(rest.headers ?? {}),
+    },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   })
   if (!response.ok) {
@@ -33,6 +41,35 @@ export async function api<T>(path: string, init?: RequestInit & { json?: unknown
     throw new ApiError(response.status, message, code)
   }
   return (await response.json()) as T
+}
+
+/**
+ * Every API call. Reads fall back to the last saved answer when the network is
+ * gone; study changes are saved on the device and sent later.
+ */
+export async function api<T>(path: string, init?: RequestInit & { json?: unknown }): Promise<T> {
+  const method = (init?.method ?? 'GET').toUpperCase()
+  if (method === 'GET') {
+    try {
+      const data = await request<T>(path, init)
+      void remember(path, data)
+      return data
+    } catch (problem) {
+      if (isOfflineProblem(problem)) {
+        const saved = await readOffline<T>(path)
+        if (saved !== undefined) return saved
+      }
+      throw problem
+    }
+  }
+  try {
+    return await request<T>(path, init)
+  } catch (problem) {
+    if (!isOfflineProblem(problem)) throw problem
+    const queued = await writeOffline(path, method, init?.json)
+    if (queued !== undefined) return queued as T
+    throw new ApiError(0, 'You are offline. This change needs a connection.')
+  }
 }
 
 export const useMe = () => useQuery({ queryKey: ['me'], queryFn: () => api<Me>('/me'), retry: false, staleTime: 60_000 })

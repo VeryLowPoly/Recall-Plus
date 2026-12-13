@@ -22,6 +22,16 @@ development user so everything works before auth is provisioned. A new
 account is seeded with three sample decks and some history; Settings can
 restore or clear them.
 
+A visitor does not need an account to begin. On first launch the app makes a
+random guest id and saves it in the browser (`localStorage`, key
+`recall.guest`). Every request sends it in the `x-recall-guest` header, so the
+guest has no expiry and the app opens at the library. The server also sets a
+`recall_guest` cookie as a fallback for links that cannot send headers. Settings
+offers optional sign-in. Signing in from the same browser moves the guest's
+decks, cards, reviews and Japanese cards to the account, then deletes the guest
+and forgets the device id. Clearing the browser's site data starts a new, empty
+guest.
+
 ## Connect it to Freebuff
 
 1. `sites_create`, then `sites_add_storage` for D1 named `DB` and R2 named `FILES`.
@@ -73,6 +83,21 @@ lacks as cards. `bun run dict:groups` rebuilds `public/dict/groups.json` from
 the hand-written lists in `scripts/data/jp-groups.json`, the same Tatoeba
 sentences and the dictionary. Write `象|ぞう` in a list to choose a reading when
 a word has more than one.
+
+## Offline use
+
+A production build registers the service worker in `public/sw.js`. It keeps the
+pages and files that have been loaded, so the app opens again with no network.
+Study data is mirrored on the device by `src/app/lib/offline`: the last due list,
+vocab list, overview and profile, plus a queue of changes. Cards, reviews, known
+marks and deletes made offline are applied on the device with the same FSRS code
+and sent to the server in order when the network returns or the app starts. The
+header shows "Offline · N" or "N to sync" while changes wait. The development
+server does not register the worker, because it changes files on every edit.
+
+Limits: the first visit needs a network. If a card is graded offline and the
+change sits in the queue for days, the server schedules it from when the grade
+arrives, so the interval can differ a little from the device's own estimate.
 
 ## Security notes
 

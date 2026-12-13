@@ -1,5 +1,6 @@
 import type { MiddlewareHandler } from 'hono'
 
+import { clearGuest, GUEST_PREFIX, guestId } from './auth'
 import type { AppContext } from './env'
 
 // Schema lives with the Worker: D1 has no migration tool on Freebuff Sites, so
@@ -134,7 +135,42 @@ export const requireDb: MiddlewareHandler<AppContext> = async (c, next) => {
   }
   await ensureSchema(db)
   c.set('db', db)
+  // A guest who then signs in keeps the work they did first. A browser with an
+  // account may still send an old device id: only take it if it holds data.
+  const guest = c.get('guest') ? null : guestId(c)
+  if (guest) {
+    const owner = `${GUEST_PREFIX}${guest}`
+    const saved = await db.prepare(`SELECT 1 AS n FROM users WHERE owner_sub = ?`).bind(owner).first()
+    if (saved) {
+      await adoptGuest(db, owner, c.get('user').sub)
+      clearGuest(c)
+    }
+  }
   await next()
+}
+
+/**
+ * Moves a guest's rows to the account that just signed in, then drops the
+ * guest. A saved word that the account already has stays with the account's
+ * own copy (and its review history), and the guest's review log still counts.
+ */
+export async function adoptGuest(db: D1Database, guest: string, owner: string): Promise<void> {
+  const moved = ['decks', 'cards', 'card_progress', 'sessions', 'jp_sources', 'jp_reviews']
+  await db.batch([
+    // Keep the guest's seeded marker so /me does not add sample decks twice.
+    db
+      .prepare(
+        `INSERT INTO users (owner_sub, seeded_at, created_at) SELECT ?, seeded_at, created_at FROM users WHERE owner_sub = ?
+         ON CONFLICT(owner_sub) DO UPDATE SET seeded_at = COALESCE(users.seeded_at, excluded.seeded_at)`,
+      )
+      .bind(owner, guest),
+    ...moved.map((table) => db.prepare(`UPDATE ${table} SET owner_sub = ? WHERE owner_sub = ?`).bind(owner, guest)),
+    db.prepare(`UPDATE OR IGNORE jp_known SET owner_sub = ? WHERE owner_sub = ?`).bind(owner, guest),
+    db.prepare(`DELETE FROM jp_known WHERE owner_sub = ?`).bind(guest),
+    db.prepare(`UPDATE OR IGNORE jp_cards SET owner_sub = ? WHERE owner_sub = ?`).bind(owner, guest),
+    db.prepare(`DELETE FROM jp_cards WHERE owner_sub = ?`).bind(guest),
+    db.prepare(`DELETE FROM users WHERE owner_sub = ?`).bind(guest),
+  ])
 }
 
 export const id = () => crypto.randomUUID()

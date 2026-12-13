@@ -1,7 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useEffect } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 
 import { Shell } from './components/Shell'
+import { forgetGuest } from './lib/guest'
+import { flushOffline } from './lib/offline/sync'
 import { Spinner, ToastProvider } from './components/ui'
 import { ApiError, useMe } from './lib/api'
 import { Deck } from './pages/Deck'
@@ -19,6 +22,26 @@ import { Vocabulary, VocabularyGroup } from './pages/Vocabulary'
 import { Words } from './pages/Words'
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false, staleTime: 15_000 } } })
+
+/** Sends changes saved on the device when the app starts and when the network returns. */
+function OfflineBridge() {
+  const me = useMe()
+  // A signed-in visitor no longer needs the device's guest id.
+  useEffect(() => {
+    if (me.data && !me.data.guest) forgetGuest()
+  }, [me.data])
+  useEffect(() => {
+    const sync = () => {
+      void flushOffline().then((sent) => {
+        if (sent > 0) void client.invalidateQueries()
+      })
+    }
+    sync()
+    window.addEventListener('online', sync)
+    return () => window.removeEventListener('online', sync)
+  }, [])
+  return null
+}
 
 function Gate() {
   const me = useMe()
@@ -57,6 +80,7 @@ export function App() {
   return (
     <QueryClientProvider client={client}>
       <ToastProvider>
+        <OfflineBridge />
         <BrowserRouter>
           <Gate />
         </BrowserRouter>

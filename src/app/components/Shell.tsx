@@ -4,6 +4,7 @@ import { Link, NavLink, Outlet } from 'react-router'
 import { BRAND } from '../../shared/types'
 import { useMe } from '../lib/api'
 import { cx } from '../lib/cx'
+import { OfflineBadge } from './OfflineBadge'
 import { Avatar } from './ui'
 
 export function Logo({ className }: { className?: string }) {
@@ -46,6 +47,7 @@ export function Shell() {
             </nav>
           </div>
           <div className="flex items-center gap-2">
+            <OfflineBadge />
             {me && me.streak > 0 && (
               <Link to="/stats" className="inline-flex h-9 items-center gap-1.5 rounded-control bg-warning-soft px-3 text-[13.5px] font-semibold text-warning">
                 <Flame className="size-4" />

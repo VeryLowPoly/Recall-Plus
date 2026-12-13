@@ -44,6 +44,8 @@ export interface Me {
   user: { sub: string; name?: string; email?: string; picture?: string }
   streak: number
   seeded: boolean
+  // True when the app runs without an account, for this browser only.
+  guest: boolean
   capabilities: { database: boolean; files: boolean; auth: 'freebuff' | 'development' }
 }
 
