@@ -107,6 +107,16 @@ account.post('/account/reset', async (c) => {
 })
 
 account.delete('/account/data', async (c) => {
-  await clearUser(c.get('db'), c.get('user').sub)
+  const db = c.get('db')
+  const owner = c.get('user').sub
+  await clearUser(db, owner)
+  // A fresh start also drops the Japanese cards, known words, saved texts and
+  // reviews, so progress and the streak return to zero.
+  await db.batch([
+    db.prepare(`DELETE FROM jp_reviews WHERE owner_sub = ?`).bind(owner),
+    db.prepare(`DELETE FROM jp_cards WHERE owner_sub = ?`).bind(owner),
+    db.prepare(`DELETE FROM jp_known WHERE owner_sub = ?`).bind(owner),
+    db.prepare(`DELETE FROM jp_sources WHERE owner_sub = ?`).bind(owner),
+  ])
   return privateJson(c, { ok: true })
 })
