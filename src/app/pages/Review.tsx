@@ -12,6 +12,7 @@ import { pickStudyWords } from '../../shared/jp-study'
 import { createJpCard, fetchJpVocab, reviewJpCard, useJpDue } from '../lib/jp/api'
 import { indexVocab, posLabels } from '../lib/jp/states'
 import { loadStudyWords } from '../lib/jp/study'
+import { useSentenceTranslation } from '../lib/jp/translations'
 
 /** How many new words one tap of "Study more" adds. */
 const NEW_WORDS = 5
@@ -67,6 +68,7 @@ export function Review() {
 
   const card = cards?.[index]
   const done = Boolean(cards) && index >= (cards?.length ?? 0)
+  const translation = useSentenceTranslation(card?.sentence)
 
   /** Adds the next common words, each in a sentence that uses known words. */
   async function addNewWords() {
@@ -237,6 +239,7 @@ export function Review() {
 
           {revealed ? (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-7">
+              {translation && <p className="mb-3 text-center text-[13.5px] leading-relaxed text-muted">{translation}</p>}
               <div className="rounded-card bg-surface p-5 shadow-card">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-[20px] font-semibold">{card.lemma}</p>

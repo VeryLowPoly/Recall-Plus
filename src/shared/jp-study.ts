@@ -8,6 +8,8 @@ export interface JpStudyExample {
   w: string
   /** The other study-deck words in the sentence. */
   l: string[]
+  /** English translation of the sentence, when Tatoeba has one. */
+  tr?: string
 }
 
 export interface JpStudyWord {

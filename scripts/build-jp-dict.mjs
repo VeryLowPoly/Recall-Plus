@@ -2,7 +2,7 @@
 // output in public/dict/. No network access is needed at runtime or deploy.
 //
 // Sources (all free):
-//   JMdict common-only English  EDRDG, CC BY-SA 4.0  (via scriptin/jmdict-simplified)
+//   JMdict full English         EDRDG, CC BY-SA 4.0  (via scriptin/jmdict-simplified)
 //   KANJIDIC2                   EDRDG, CC BY-SA 4.0  (via scriptin/jmdict-simplified)
 //   Kanjium pitch accents       CC BY-SA 4.0          (mifunetoshiro/kanjium)
 //   kuromoji IPADIC             Apache 2.0            (npm @sglkc/kuromoji)
@@ -41,7 +41,7 @@ function extract(tgz) {
 // 1. Latest jmdict-simplified release.
 const release = await (await fetch('https://api.github.com/repos/scriptin/jmdict-simplified/releases/latest', { headers: UA })).json()
 const assets = release.assets.map((a) => ({ name: a.name, url: a.browser_download_url }))
-const jmdictAsset = assets.find((a) => /^jmdict-eng-common-.*\.json\.tgz$/.test(a.name))
+const jmdictAsset = assets.find((a) => a.name.startsWith('jmdict-eng-') && !a.name.includes('-common-') && a.name.endsWith('.json.tgz'))
 const kanjidicAsset = assets.find((a) => /^kanjidic2-en-.*\.json\.tgz$/.test(a.name))
 if (!jmdictAsset || !kanjidicAsset) throw new Error(`release ${release.tag_name} is missing the expected assets`)
 
@@ -127,12 +127,12 @@ console.log(`kuromoji/   ${(dictBytes / 1e6).toFixed(1)} MB`)
 writeFileSync(
   join(out, 'LICENCE.txt'),
   `Japanese data in this folder is derived from:
-- JMdict (common-only English) and KANJIDIC2, Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0.
+- JMdict (full English) and KANJIDIC2, Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0.
   https://www.edrdg.org/edrdg/licence.html
 - Kanjium pitch accent data, CC BY-SA 4.0. https://github.com/mifunetoshiro/kanjium
 - kuromoji and IPADIC, Apache License 2.0. https://github.com/takuyaa/kuromoji.js
 - Word frequency order from wordfreq (Luminoso), CC BY-SA 4.0. https://github.com/rspeer/wordfreq
-- Example sentences from Tatoeba, CC BY 2.0 FR, by Tatoeba contributors. https://tatoeba.org
+- Example sentences and their English translations from Tatoeba, CC BY 2.0 FR, by Tatoeba contributors. https://tatoeba.org
 
 Files in this folder are shared under CC BY-SA 4.0.
 `,

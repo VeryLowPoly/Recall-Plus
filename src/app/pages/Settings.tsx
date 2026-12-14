@@ -160,8 +160,8 @@ export function Settings() {
         <p className="mt-3 rounded-card bg-surface p-4 text-[12.5px] leading-relaxed text-muted shadow-card">
           Words come from JMdict and kanji from KANJIDIC2 (Electronic Dictionary Research and Development Group, CC BY-SA 4.0). Pitch accent comes
           from Kanjium (CC BY-SA 4.0). The tokenizer uses kuromoji with IPADIC (Apache 2.0). The common word order comes from wordfreq (CC BY-SA 4.0)
-          and the example sentences from Tatoeba (CC BY 2.0 FR). Trimmed copies of these files ship with the app. They are free to use and share under
-          the same licences.
+          and the example sentences and their English translations from Tatoeba (CC BY 2.0 FR). Trimmed copies of these files ship with the app. They are free
+          to use and share under the same licences.
         </p>
       </section>
 

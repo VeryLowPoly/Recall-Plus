@@ -281,7 +281,12 @@ export function VocabularyGroup() {
                   </Button>
                 )}
               </div>
-              {example && <p className="mt-2 text-[15px] leading-[1.85]">{example.t}</p>}
+              {example && (
+                <>
+                  <p className="mt-2 text-[15px] leading-[1.85]">{example.t}</p>
+                  {example.tr && <p className="mt-0.5 text-[13px] text-muted">{example.tr}</p>}
+                </>
+              )}
             </div>
           )
         })}

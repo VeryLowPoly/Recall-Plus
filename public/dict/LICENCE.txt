@@ -1,9 +1,9 @@
 Japanese data in this folder is derived from:
-- JMdict (common-only English) and KANJIDIC2, Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0.
+- JMdict (full English) and KANJIDIC2, Electronic Dictionary Research and Development Group (EDRDG), CC BY-SA 4.0.
   https://www.edrdg.org/edrdg/licence.html
 - Kanjium pitch accent data, CC BY-SA 4.0. https://github.com/mifunetoshiro/kanjium
 - kuromoji and IPADIC, Apache License 2.0. https://github.com/takuyaa/kuromoji.js
 - Word frequency order from wordfreq (Luminoso), CC BY-SA 4.0. https://github.com/rspeer/wordfreq
-- Example sentences from Tatoeba, CC BY 2.0 FR, by Tatoeba contributors. https://tatoeba.org
+- Example sentences and their English translations from Tatoeba, CC BY 2.0 FR, by Tatoeba contributors. https://tatoeba.org
 
 Files in this folder are shared under CC BY-SA 4.0.

@@ -13,6 +13,8 @@ import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+import { englishFor } from './jp-translations.mjs'
+
 const require = createRequire(import.meta.url)
 const kuromoji = require('@sglkc/kuromoji')
 
@@ -51,8 +53,9 @@ const byForm = new Map()
 for (const word of words) {
   for (const form of word.k) if (!byForm.has(form)) byForm.set(form, word)
 }
+// A reading counts as a form too, so a sentence that writes する or フィート
+// still passes the common-words check.
 for (const word of words) {
-  if (word.k.length > 0) continue
   for (const form of word.r) if (!byForm.has(form)) byForm.set(form, word)
 }
 
@@ -124,7 +127,7 @@ for (const sentence of sentences) {
       examples.set(lemma, list)
     }
     if (list.some((example) => example.t === text)) continue
-    list.push({ t: text, w: surface, l: others })
+    list.push({ t: text, w: surface, l: others, id: sentence.id })
   }
 }
 
@@ -142,7 +145,21 @@ for (const card of candidates) {
   withExamples++
 }
 
-const study = candidates.filter((card) => card.e).map((card) => ({ k: card.k, r: card.r, p: card.p, m: card.m, e: card.e }))
+// English for every kept example, from Tatoeba. The review card uses this
+// lookup to show the translation of its sentence.
+const keptExamples = candidates.flatMap((card) => card.e ?? [])
+const english = englishFor(new Set(keptExamples.map((example) => example.id)))
+const translations = {}
+for (const example of keptExamples) {
+  const text = english.get(example.id)
+  if (text) translations[example.t] = text
+}
+writeFileSync(join(out, 'translations.json'), JSON.stringify(translations))
+console.log(`translations.json  ${Object.keys(translations).length} sentences  ${(readFileSync(join(out, 'translations.json')).length / 1e3).toFixed(1)} KB`)
+
+const study = candidates
+  .filter((card) => card.e)
+  .map((card) => ({ k: card.k, r: card.r, p: card.p, m: card.m, e: card.e.map(({ t, w, l, id }) => ({ t, w, l, ...(english.get(id) ? { tr: english.get(id) } : {}) })) }))
 writeFileSync(join(out, 'study.json'), JSON.stringify(study))
 const bytes = readFileSync(join(out, 'study.json')).length / 1e6
 console.log(`study.json  ${study.length} words (${withExamples} had examples, ${candidates.length - withExamples} dropped)  ${bytes.toFixed(2)} MB`)

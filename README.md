@@ -65,23 +65,31 @@ shows the 常用 kanji used in them and exports everything as CSV. Known words
 count towards the header streak, and the Japanese numbers appear on Progress.
 
 The offline data in `public/dict` is built once by `bun run dict:build` from
-JMdict common-only, KANJIDIC2, Kanjium pitch accents and the kuromoji IPADIC
-dictionary. The output is committed, so running and deploying the app needs no
-download. Licences are in `public/dict/LICENCE.txt` and in Settings.
+the full JMdict, KANJIDIC2, Kanjium pitch accents and the kuromoji IPADIC
+dictionary. The full dictionary is about 25 MB of JSON, so a phone downloads it
+once, on the first lookup, and the browser caches it after that. The output is
+committed, so running and deploying the app needs no download. Licences are in
+`public/dict/LICENCE.txt` and in Settings.
 
 When nothing is due, "Study more" on `/jp/review` adds five new words from the
 most common Japanese words, in frequency order. Each card gets a short example
 sentence from Tatoeba whose other words are already known, so the card has one
-new word. `bun run dict:study` rebuilds that deck (`public/dict/study.json`)
-from `scripts/data/jp-frequency.txt` (a wordfreq snapshot), Tatoeba Japanese
-sentences and the committed dictionary.
+new word, and the English of that sentence when Tatoeba has one.
+`bun run dict:study` rebuilds that deck (`public/dict/study.json`) from
+`scripts/data/jp-frequency.txt` (a wordfreq snapshot), Tatoeba Japanese
+sentences and the committed dictionary. `scripts/jp-translations.mjs` adds the
+English from the Tatoeba Japanese-English links to `public/dict/translations.json`,
+which the review card uses to show a sentence translation after the flip.
 
-The Vocabulary tab (`/jp/vocab`) lists 23 themed groups of everyday words,
-such as days of the week, animals, food, clothes, shopping, actions and
-describing words. The groups sit under headings (Everyday life, People, The
+The Vocabulary tab (`/jp/vocab`) lists 27 groups of everyday words, such as
+days of the week, animals, food, clothes, shopping, actions and describing
+words. A Counting words section holds the counters (一つ, 一匹, 一台), the days
+of the week, the days of the month, the big numbers (百, 二百, 三千) and
+counting time (一時間, 一週間). The groups sit under headings (Everyday life, People, The
 world and so on), and a search box finds a group or a word inside any group.
-Each group shows its words with an example sentence, plus a search box for the
-group, and a button adds the words the learner lacks as cards. A sentence where
+Each group shows its words with an example sentence and its English, plus a
+search box for the group, and a button adds the words the learner lacks as
+cards. A sentence where
 the word is the only group word is used when one exists, so a big group still
 reads clearly.
 
