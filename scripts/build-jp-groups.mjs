@@ -56,6 +56,16 @@ for (const word of words) {
 }
 const byForm = new Map()
 for (const [form, list] of entriesByForm) byForm.set(form, list[0])
+// Readings, for a list that names a kana form of a word, such as おいしい.
+const entriesByReading = new Map()
+for (const word of words) {
+  if (word.k.length === 0) continue
+  for (const reading of word.r) {
+    const list = entriesByReading.get(reading) ?? []
+    if (!list.includes(word)) list.push(word)
+    entriesByReading.set(reading, list)
+  }
+}
 const deck = new Set(JSON.parse(readFileSync(join(out, 'study.json'), 'utf8')).map((word) => word.k))
 const groups = JSON.parse(readFileSync(join(root, 'scripts', 'data', 'jp-groups.json'), 'utf8'))
 
@@ -63,21 +73,28 @@ const tokenizer = await new Promise((resolve, reject) => {
   kuromoji.builder({ dicPath: join(root, 'node_modules', '@sglkc', 'kuromoji', 'dict') }).build((error, built) => (error ? reject(error) : resolve(built)))
 })
 
+
 const JAPANESE = /^[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uff01-\uff60\u3005\u30fc、。！？「」…]+$/
 const CONTENT = new Set(['名詞', '動詞', '形容詞', '形容動詞', '副詞'])
 // Sentences with these are not useful for a beginner's card.
 const UNSUITABLE = ['しょんべん', 'うんこ', 'おしっこ', 'ちんこ', 'セックス', '殺す']
 
 function entryFor(form, reading) {
-  const list = entriesByForm.get(form) ?? []
+  const list = entriesByForm.get(form) ?? entriesByReading.get(form) ?? []
   const word = (reading && list.find((entry) => entry.r.includes(reading))) || list[0]
-  if (!word || (word.k.length > 0 ? word.k[0] : word.r[0]) !== form || word.m.length === 0) return null
+  if (!word || word.m.length === 0) return null
+  // The group may name a form that is not the dictionary headword, such as the
+  // kana spelling of おいしい; the word keeps the form the list asked for.
+  if (!word.k.includes(form) && !word.r.includes(form)) return null
   return {
     k: form,
-    r: reading && word.r.includes(reading) ? reading : (word.r[0] ?? ''),
+    r: reading ?? word.r[0] ?? '',
     p: word.p,
     m: word.m.slice(0, 3).join('; ').slice(0, 120),
     e: [],
+    // Every spelling of the word, so a sentence that writes 美味しい still
+    // counts for the kana form おいしい in a list.
+    forms: [...new Set([form, ...word.k, ...word.r])],
   }
 }
 
@@ -98,10 +115,12 @@ for (const text of sentences) {
 }
 console.log(`usable example sentences  ${parsed.length}`)
 
-// 4. For each group word, keep the easiest sentences where it is the only
-// group word in the sentence.
+// 4. For each group word, keep the two easiest sentences. A sentence where the
+// word is the only group word is best, so a big group still reads clearly; a
+// word with no such sentence may use one that has other group words.
 const result = []
 const dropped = []
+let solo = 0
 for (const group of groups) {
   const items = []
   for (const entry of group.words) {
@@ -114,33 +133,47 @@ for (const group of groups) {
     }
     items.push(word)
   }
-  const inGroup = new Set(items.map((word) => word.k))
+  const bySpelling = new Map()
+  for (const item of items) for (const spelling of item.forms) bySpelling.set(spelling, item)
   for (const sentence of parsed) {
-    const targets = sentence.content.filter((token) => inGroup.has(token.base))
-    if (targets.length !== 1) continue
-    const target = targets[0]
-    const word = items.find((item) => item.k === target.base)
-    if (!word || word.e.length >= HOW_MANY_EXAMPLES * 4) continue
-    if (word.e.some((example) => example.t === sentence.text)) continue
-    const others = []
+    const targets = []
     for (const token of sentence.content) {
-      if (token === target) continue
-      if (deck.has(token.base) && !others.includes(token.base)) others.push(token.base)
+      const item = bySpelling.get(token.base)
+      if (item && !targets.some((target) => bySpelling.get(target.base) === item)) targets.push(token)
     }
-    word.e.push({ t: sentence.text, w: target.surface, l: others, easy: sentence.easy })
+    if (targets.length === 0) continue
+    for (const target of targets) {
+      const word = bySpelling.get(target.base)
+      if (!word || word.e.length >= 40) continue
+      if (word.e.some((example) => example.t === sentence.text)) continue
+      const others = []
+      for (const token of sentence.content) {
+        if (token.base === target.base) continue
+        if (deck.has(token.base) && !others.includes(token.base)) others.push(token.base)
+      }
+      word.e.push({ t: sentence.text, w: target.surface, l: others, easy: sentence.easy, focus: targets.length })
+    }
   }
   for (const word of items) {
-    word.e.sort((a, b) => b.easy - a.easy || a.l.length - b.l.length || a.t.length - b.t.length)
+    word.e.sort((a, b) => a.focus - b.focus || b.easy - a.easy || a.l.length - b.l.length || a.t.length - b.t.length)
+    if (word.e.length > 0 && word.e[0].focus === 1) solo++
     word.e = word.e.map(({ t, w, l }) => ({ t, w, l })).slice(0, HOW_MANY_EXAMPLES)
   }
   const kept = items.filter((word) => word.e.length > 0)
   for (const word of items) if (word.e.length === 0) dropped.push(word.k)
-  result.push({ id: group.id, title: group.title, words: kept })
+  if (kept.length === 0) continue
+  result.push({
+    id: group.id,
+    section: group.section ?? 'Vocabulary',
+    title: group.title,
+    words: kept.map(({ k, r, p, m, e }) => ({ k, r, p, m, e })),
+  })
 }
 
 writeFileSync(join(out, 'groups.json'), JSON.stringify(result))
 const bytes = readFileSync(join(out, 'groups.json')).length
 const total = result.reduce((sum, group) => sum + group.words.length, 0)
 console.log(`groups.json  ${result.length} groups, ${total} words  ${(bytes / 1e3).toFixed(1)} KB`)
+console.log(`example sentences  ${solo} of ${total} words lead with the word as the only group word`)
 for (const group of result) console.log(`${group.title}: ${group.words.map((word) => word.k).join(' ')}`)
 if (dropped.length > 0) console.log(`dropped (no dictionary entry or no sentence): ${[...new Set(dropped)].join(' ')}`)

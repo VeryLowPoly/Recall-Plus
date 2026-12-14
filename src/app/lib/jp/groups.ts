@@ -13,7 +13,14 @@ export function loadVocabularyGroups(): Promise<JpVocabularyGroup[]> {
         if (!response.ok) throw new Error(`The vocabulary groups did not load (${response.status}).`)
         return response.json() as Promise<JpVocabularyGroupRecord[]>
       })
-      .then((records) => records.map((record) => ({ id: record.id, title: record.title, words: studyWords(record.words) })))
+      .then((records) =>
+        records.map((record) => ({
+          id: record.id,
+          section: record.section ?? 'Vocabulary',
+          title: record.title,
+          words: studyWords(record.words),
+        })),
+      )
       .catch((error: Error) => {
         cache = null
         throw error

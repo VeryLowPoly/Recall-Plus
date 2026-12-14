@@ -76,13 +76,22 @@ new word. `bun run dict:study` rebuilds that deck (`public/dict/study.json`)
 from `scripts/data/jp-frequency.txt` (a wordfreq snapshot), Tatoeba Japanese
 sentences and the committed dictionary.
 
-The Vocabulary tab (`/jp/vocab`) lists themed noun groups such as days of the
-week, animals and math. Each group shows its words with an example sentence
-where that word is the only group word, and a button adds the words the learner
-lacks as cards. `bun run dict:groups` rebuilds `public/dict/groups.json` from
-the hand-written lists in `scripts/data/jp-groups.json`, the same Tatoeba
-sentences and the dictionary. Write `象|ぞう` in a list to choose a reading when
-a word has more than one.
+The Vocabulary tab (`/jp/vocab`) lists 23 themed groups of everyday words,
+such as days of the week, animals, food, clothes, shopping, actions and
+describing words. The groups sit under headings (Everyday life, People, The
+world and so on), and a search box finds a group or a word inside any group.
+Each group shows its words with an example sentence, plus a search box for the
+group, and a button adds the words the learner lacks as cards. A sentence where
+the word is the only group word is used when one exists, so a big group still
+reads clearly.
+
+`bun run dict:groups` rebuilds `public/dict/groups.json` from the hand-written
+lists in `scripts/data/jp-groups.json`, the same Tatoeba sentences and the
+dictionary. Write `象|ぞう` in a list to choose a reading when a word has more
+than one, and name a `section` to place the group under a heading. A word is
+left out when the dictionary has no entry for it or no sentence uses it; the
+build prints those words. Keep the lists to common, everyday words, and add new
+words in the order a learner meets them.
 
 ## Offline use
 
