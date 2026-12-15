@@ -114,15 +114,38 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS jp_reviews_owner ON jp_reviews(owner_sub, reviewed_at DESC)`,
 ]
 
+// New columns for tables that already exist on deployed sites. Each one is
+// added only when PRAGMA table_info says it is missing.
+const MIGRATIONS = [
+  { table: 'jp_cards', column: 'custom', sql: `ALTER TABLE jp_cards ADD COLUMN custom INTEGER NOT NULL DEFAULT 0` },
+  { table: 'jp_cards', column: 'image_key', sql: `ALTER TABLE jp_cards ADD COLUMN image_key TEXT` },
+  { table: 'jp_cards', column: 'audio_key', sql: `ALTER TABLE jp_cards ADD COLUMN audio_key TEXT` },
+]
+
 const ready = new WeakMap<D1Database, Promise<void>>()
 
 export function ensureSchema(db: D1Database): Promise<void> {
   let pending = ready.get(db)
   if (!pending) {
-    pending = db.batch(SCHEMA.map((sql) => db.prepare(sql))).then(() => undefined).catch((error) => {
-      ready.delete(db)
-      throw error
-    })
+    pending = db
+      .batch(SCHEMA.map((sql) => db.prepare(sql)))
+      .then(async () => {
+        for (const migration of MIGRATIONS) {
+          const info = await db.prepare(`PRAGMA table_info(${migration.table})`).all<{ name: string }>()
+          if (!info.results.some((column) => column.name === migration.column)) {
+            try {
+              await db.prepare(migration.sql).run()
+            } catch (error) {
+              // Another isolate may have added the same column first.
+              if (!(error instanceof Error) || !/duplicate column name/i.test(error.message)) throw error
+            }
+          }
+        }
+      })
+      .catch((error) => {
+        ready.delete(db)
+        throw error
+      })
     ready.set(db, pending)
   }
   return pending

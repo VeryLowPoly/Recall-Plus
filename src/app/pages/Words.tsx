@@ -129,7 +129,7 @@ export function Words() {
             <EmptyState
               icon={<Search />}
               title={search ? 'No cards match' : 'No cards yet'}
-              description={search ? 'Try a different word.' : 'Open a text and click a word to make your first card.'}
+              description={search ? 'Try a different word.' : 'Open a text and click a word, or make a card in Create.'}
             />
           )}
         </div>

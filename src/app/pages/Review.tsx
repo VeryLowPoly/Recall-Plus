@@ -68,7 +68,7 @@ export function Review() {
 
   const card = cards?.[index]
   const done = Boolean(cards) && index >= (cards?.length ?? 0)
-  const translation = useSentenceTranslation(card?.sentence)
+  const translation = useSentenceTranslation(card?.custom ? undefined : card?.sentence)
 
   /** Adds the next common words, each in a sentence that uses known words. */
   async function addNewWords() {
@@ -234,18 +234,30 @@ export function Review() {
         >
           <p className="text-center text-[12.5px] font-medium uppercase tracking-wide text-faint">What does this word mean?</p>
           <p className="mt-3 text-center text-[32px] font-bold tracking-tight">{card.word || card.lemma}</p>
-          <p className="mt-7 text-center text-[18px] leading-[1.9] text-fg sm:text-[19px]">{<Highlighted sentence={card.sentence} target={card.word || card.lemma} />}</p>
-          {card.sourceTitle && <p className="mt-2 text-center text-[12.5px] text-faint">{card.sourceTitle}</p>}
+          {card.sentence && <p className="mt-7 text-center text-[18px] leading-[1.9] text-fg sm:text-[19px]">{<Highlighted sentence={card.sentence} target={card.word || card.lemma} />}</p>}
+          {(card.sourceTitle || card.custom) && (
+            <p className="mt-2 text-center text-[12.5px] text-faint">{card.custom ? 'My card' : card.sourceTitle}</p>
+          )}
 
           {revealed ? (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="mt-7">
               {translation && <p className="mb-3 text-center text-[13.5px] leading-relaxed text-muted">{translation}</p>}
+              {card.hasImage && (
+                <img
+                  src={`/api/jp/cards/${card.id}/image`}
+                  alt=""
+                  className="mx-auto mb-3 max-h-[280px] max-w-full rounded-card object-contain shadow-card"
+                />
+              )}
+              {card.hasAudio && (
+                <audio key={card.id} controls autoPlay src={`/api/jp/cards/${card.id}/audio`} className="mb-3 w-full" />
+              )}
               <div className="rounded-card bg-surface p-5 shadow-card">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-[20px] font-semibold">{card.lemma}</p>
-                  <span className="text-[12.5px] text-muted">{posLabels(card.pos).join(' · ')}</span>
+                  {card.pos.length > 0 && <span className="text-[12.5px] text-muted">{posLabels(card.pos).join(' · ')}</span>}
                 </div>
-                <p className="mt-1 text-[13px] text-muted">{card.reading}</p>
+                {card.reading && <p className="mt-1 text-[13px] text-muted">{card.reading}</p>}
                 {card.pitch && card.pitch.length > 0 && (
                   <div className="mt-3">
                     <PitchAccent reading={card.reading} accents={card.pitch} />

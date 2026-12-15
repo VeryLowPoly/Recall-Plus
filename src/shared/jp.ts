@@ -28,6 +28,11 @@ export interface JpCard {
   sourceTitle: string | null
   sourceId: string | null
   pitch: number[] | null
+  /** True for a card written in the Create tab. */
+  custom: boolean
+  /** Uploaded media that shows on the back of the card. */
+  hasImage: boolean
+  hasAudio: boolean
   state: FsrsState
   due: number
   stability: number

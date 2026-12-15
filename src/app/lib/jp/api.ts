@@ -9,6 +9,7 @@ import type { SourceKind } from './subtitles'
 export const useJpOverview = () => useQuery({ queryKey: ['jp', 'overview'], queryFn: () => api<JpOverview>('/jp/overview') })
 export const fetchJpVocab = () => api<JpVocab>('/jp/vocab')
 export const useJpVocab = () => useQuery({ queryKey: ['jp', 'vocab'], queryFn: fetchJpVocab, staleTime: 30_000 })
+export const useJpCustom = () => useQuery({ queryKey: ['jp', 'custom'], queryFn: () => api<{ items: JpCard[] }>('/jp/custom') })
 export const useJpSources = () => useQuery({ queryKey: ['jp', 'sources'], queryFn: () => api<{ items: JpSourceSummary[] }>('/jp/sources') })
 export const useJpSource = (id: string | undefined) =>
   useQuery({
@@ -37,6 +38,7 @@ export interface NewJpCard {
   sourceTitle: string
   sourceId: string
   pitch: number[]
+  custom?: boolean
 }
 
 /** The card that a study word and one of its example sentences makes. */
@@ -64,6 +66,12 @@ export function reviewJpCard(id: string, rating: Rating) {
 
 export function deleteJpCard(id: string) {
   return api<{ ok: true }>(`/jp/cards/${id}`, { method: 'DELETE' })
+}
+
+export async function uploadJpCardMedia(cardId: string, kind: 'image' | 'audio', file: File) {
+  const form = new FormData()
+  form.set('file', file)
+  await api(`/jp/cards/${cardId}/${kind}`, { method: 'PUT', body: form })
 }
 
 export function setJpKnown(lemma: string, state: 'known' | 'ignored' | 'none') {

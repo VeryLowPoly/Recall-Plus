@@ -10,6 +10,7 @@ export const DUE_KEY = 'jp:due'
 export const VOCAB_KEY = 'jp:vocab'
 export const OVERVIEW_KEY = 'jp:overview'
 export const ME_KEY = 'me'
+const CUSTOM_KEY = 'GET /jp/custom'
 
 const local = (): string => `local-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
 
@@ -29,6 +30,12 @@ function setVocabCard(vocab: JpVocab, card: JpCard): JpVocab {
   return { ...vocab, cards: [entry, ...cards] }
 }
 
+async function putInCustomCache(card: JpCard) {
+  const cached = await readCache<{ items: JpCard[] }>(CUSTOM_KEY)
+  if (!cached) return
+  await writeCache(CUSTOM_KEY, { items: [card, ...cached.items.filter((item) => item.id !== card.id)] })
+}
+
 export async function createLocalCard(input: NewJpCard): Promise<{ card: JpCard; existed: boolean }> {
   const [due, vocab] = await Promise.all([readDueCache(), readVocabCache()])
   const now = Date.now()
@@ -37,19 +44,22 @@ export async function createLocalCard(input: NewJpCard): Promise<{ card: JpCard;
 
   if (previous) {
     // The word already has a card: keep its schedule and update the text.
+    const custom = previous.custom || Boolean(input.custom)
     const card: JpCard = {
       ...previous,
-      reading: input.reading,
+      reading: custom && !input.reading ? previous.reading : input.reading,
       meaning: input.meaning,
-      pos: input.pos,
+      pos: custom && input.pos.length === 0 ? previous.pos : input.pos,
       word: input.word,
       sentence: input.sentence,
       sourceTitle: input.sourceTitle || null,
       sourceId: input.sourceId || null,
-      pitch: input.pitch,
+      pitch: custom && input.pitch.length === 0 ? (previous.pitch ?? []) : input.pitch,
+      custom,
     }
     await writeCache(DUE_KEY, due.map((item) => (item.id === card.id ? card : item)))
     await writeCache(VOCAB_KEY, setVocabCard(vocab, card))
+    if (card.custom) await putInCustomCache(card)
     await queueOp({ kind: 'card', body: input, cardId: card.id, at: now })
     return { card, existed: true }
   }
@@ -65,6 +75,9 @@ export async function createLocalCard(input: NewJpCard): Promise<{ card: JpCard;
     sourceTitle: input.sourceTitle || null,
     sourceId: input.sourceId || null,
     pitch: input.pitch,
+    custom: Boolean(input.custom),
+    hasImage: false,
+    hasAudio: false,
     state: 0,
     due: now,
     stability: 0,
@@ -76,6 +89,7 @@ export async function createLocalCard(input: NewJpCard): Promise<{ card: JpCard;
   }
   await writeCache(DUE_KEY, [card, ...due])
   await writeCache(VOCAB_KEY, setVocabCard(vocab, card))
+  if (card.custom) await putInCustomCache(card)
   await queueOp({ kind: 'card', body: input, cardId: card.id, at: now })
   return { card, existed: false }
 }
@@ -113,9 +127,10 @@ export async function setLocalKnown(lemma: string, state: 'known' | 'ignored' | 
 }
 
 export async function deleteLocalCard(id: string): Promise<{ ok: true }> {
-  const [due, vocab] = await Promise.all([readDueCache(), readVocabCache()])
+  const [due, vocab, custom] = await Promise.all([readDueCache(), readVocabCache(), readCache<{ items: JpCard[] }>(CUSTOM_KEY)])
   await writeCache(DUE_KEY, due.filter((card) => card.id !== id))
   await writeCache(VOCAB_KEY, { ...vocab, cards: vocab.cards.filter((card) => card.id !== id) })
+  if (custom) await writeCache(CUSTOM_KEY, { items: custom.items.filter((card) => card.id !== id) })
   await queueOp({ kind: 'delete', cardId: id, at: Date.now() })
   return { ok: true }
 }

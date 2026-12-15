@@ -1,4 +1,4 @@
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 
 import { privateJson } from '../auth'
 import { id, now } from '../db'
@@ -23,6 +23,16 @@ function parseJsonArray(value: unknown): number[] | null {
   return null
 }
 
+function parseStringArray(value: unknown): string[] {
+  try {
+    const parsed = JSON.parse(String(value ?? 'null'))
+    if (Array.isArray(parsed)) return parsed.map(String)
+  } catch {
+    /* ignore */
+  }
+  return []
+}
+
 function mapCard(row: Record<string, unknown>): JpCard {
   let pos: string[] = []
   try {
@@ -42,6 +52,9 @@ function mapCard(row: Record<string, unknown>): JpCard {
     sourceTitle: (row.source_title as string | null) ?? null,
     sourceId: (row.source_id as string | null) ?? null,
     pitch: parseJsonArray(row.pitch),
+    custom: Boolean(Number(row.custom ?? 0)),
+    hasImage: Boolean(row.image_key),
+    hasAudio: Boolean(row.audio_key),
     state: Number(row.state ?? 0) as FsrsState,
     due: Number(row.due),
     stability: Number(row.stability ?? 0),
@@ -146,6 +159,15 @@ japanese.get('/vocab', async (c) => {
   return privateJson(c, body)
 })
 
+japanese.get('/custom', async (c) => {
+  const rows = await c
+    .get('db')
+    .prepare(`SELECT * FROM jp_cards WHERE owner_sub = ? AND custom = 1 ORDER BY created_at DESC LIMIT 500`)
+    .bind(c.get('user').sub)
+    .all()
+  return privateJson(c, { items: (rows.results as Record<string, unknown>[]).map(mapCard) })
+})
+
 // Sources: pasted text or a subtitle file.
 
 japanese.get('/sources', async (c) => {
@@ -232,10 +254,11 @@ japanese.post('/cards', async (c) => {
     sourceTitle?: string
     sourceId?: string
     pitch?: number[]
+    custom?: boolean
   }>()
   const lemma = text(input.lemma, 60)
   if (!lemma) return c.json({ error: 'A card needs a word.' }, 400)
-  const meaning = text(input.meaning, 400)
+  const meaning = text(input.meaning, 600)
   if (!meaning) return c.json({ error: 'A card needs a meaning.' }, 400)
   const reading = text(input.reading, 120)
   const pos = Array.isArray(input.pos) ? input.pos.slice(0, 5).map((tag) => text(tag, 30)).filter(Boolean) : []
@@ -244,13 +267,20 @@ japanese.post('/cards', async (c) => {
   const sourceTitle = text(input.sourceTitle, 120) || null
   const sourceId = text(input.sourceId, 60) || null
   const pitch = Array.isArray(input.pitch) ? input.pitch.map(Number).filter((n) => Number.isFinite(n)).slice(0, 4) : []
+  const custom = Boolean(input.custom)
   const t = now()
 
   const existing = await db.prepare(`SELECT * FROM jp_cards WHERE owner_sub = ? AND lemma = ?`).bind(owner, lemma).first<Record<string, unknown>>()
   if (existing) {
+    // A card made in Create keeps any reading and pitch it already had when
+    // the form did not send them. Once a card is custom, it stays custom.
+    const nextCustom = custom || Boolean(Number(existing.custom ?? 0))
+    const nextReading = nextCustom && !reading ? String(existing.reading ?? '') : reading
+    const nextPos = nextCustom && pos.length === 0 ? parseStringArray(existing.pos) : pos
+    const nextPitch = nextCustom && pitch.length === 0 ? (parseJsonArray(existing.pitch) ?? []) : pitch
     await db
-      .prepare(`UPDATE jp_cards SET reading = ?, meaning = ?, pos = ?, word = ?, sentence = ?, source_title = ?, source_id = ?, pitch = ? WHERE owner_sub = ? AND id = ?`)
-      .bind(reading, meaning, JSON.stringify(pos), word, sentence, sourceTitle, sourceId, JSON.stringify(pitch), owner, existing.id as string)
+      .prepare(`UPDATE jp_cards SET reading = ?, meaning = ?, pos = ?, word = ?, sentence = ?, source_title = ?, source_id = ?, pitch = ?, custom = ? WHERE owner_sub = ? AND id = ?`)
+      .bind(nextReading, meaning, JSON.stringify(nextPos), word, sentence, sourceTitle, sourceId, JSON.stringify(nextPitch), nextCustom ? 1 : 0, owner, existing.id as string)
       .run()
     await db.prepare(`DELETE FROM jp_known WHERE owner_sub = ? AND lemma = ?`).bind(owner, lemma).run()
     const row = await db.prepare(`SELECT * FROM jp_cards WHERE owner_sub = ? AND id = ?`).bind(owner, existing.id as string).first<Record<string, unknown>>()
@@ -261,10 +291,10 @@ japanese.post('/cards', async (c) => {
   await db.batch([
     db
       .prepare(
-        `INSERT INTO jp_cards (id, owner_sub, lemma, reading, meaning, pos, word, sentence, source_title, source_id, pitch, state, due, stability, difficulty, reps, lapses, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, 0, 0, 0, ?)`,
+        `INSERT INTO jp_cards (id, owner_sub, lemma, reading, meaning, pos, word, sentence, source_title, source_id, pitch, custom, state, due, stability, difficulty, reps, lapses, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, 0, 0, 0, 0, ?)`,
       )
-      .bind(cardId, owner, lemma, reading, meaning, JSON.stringify(pos), word, sentence, sourceTitle, sourceId, JSON.stringify(pitch), t, t),
+      .bind(cardId, owner, lemma, reading, meaning, JSON.stringify(pos), word, sentence, sourceTitle, sourceId, JSON.stringify(pitch), custom ? 1 : 0, t, t),
     db.prepare(`DELETE FROM jp_known WHERE owner_sub = ? AND lemma = ?`).bind(owner, lemma),
   ])
   const row = await db.prepare(`SELECT * FROM jp_cards WHERE owner_sub = ? AND id = ?`).bind(owner, cardId).first<Record<string, unknown>>()
@@ -314,9 +344,130 @@ japanese.post('/cards/:id/reviews', async (c) => {
 })
 
 japanese.delete('/cards/:id', async (c) => {
-  await c.get('db').prepare(`DELETE FROM jp_cards WHERE owner_sub = ? AND id = ?`).bind(c.get('user').sub, c.req.param('id')).run()
+  const db = c.get('db')
+  const owner = c.get('user').sub
+  const cardId = c.req.param('id')
+  const existing = await db
+    .prepare(`SELECT image_key, audio_key FROM jp_cards WHERE owner_sub = ? AND id = ?`)
+    .bind(owner, cardId)
+    .first<{ image_key: string | null; audio_key: string | null }>()
+  await db.prepare(`DELETE FROM jp_cards WHERE owner_sub = ? AND id = ?`).bind(owner, cardId).run()
+  const keys = [existing?.image_key, existing?.audio_key].filter((key): key is string => Boolean(key))
+  if (c.env.FILES && keys.length) await c.env.FILES.delete(keys)
   return privateJson(c, { ok: true })
 })
+
+// Card image and audio (R2). One file of each kind per card, replaced on upload.
+
+const IMAGE_TYPES: Record<string, string> = {
+  'image/png': 'image/png',
+  'image/jpeg': 'image/jpeg',
+  'image/jpg': 'image/jpeg',
+  'image/webp': 'image/webp',
+  'image/gif': 'image/gif',
+}
+const IMAGE_EXT: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' }
+const AUDIO_TYPES: Record<string, string> = {
+  'audio/mpeg': 'audio/mpeg',
+  'audio/mp3': 'audio/mpeg',
+  'audio/mp4': 'audio/mp4',
+  'audio/x-m4a': 'audio/mp4',
+  'audio/m4a': 'audio/mp4',
+  'audio/wav': 'audio/wav',
+  'audio/x-wav': 'audio/wav',
+  'audio/wave': 'audio/wav',
+  'audio/ogg': 'audio/ogg',
+  'audio/webm': 'audio/webm',
+  'audio/aac': 'audio/aac',
+  'audio/flac': 'audio/flac',
+}
+const AUDIO_EXT: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  m4a: 'audio/mp4',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  oga: 'audio/ogg',
+  webm: 'audio/webm',
+  aac: 'audio/aac',
+  flac: 'audio/flac',
+}
+
+const MEDIA = {
+  image: {
+    column: 'image_key',
+    max: 4 * 1024 * 1024,
+    error: 'Choose a PNG, JPEG, WebP or GIF image.',
+    tooBig: 'Images are limited to 4 MB.',
+  },
+  audio: {
+    column: 'audio_key',
+    max: 10 * 1024 * 1024,
+    error: 'Choose an MP3, M4A, WAV, OGG, WebM, AAC or FLAC audio file.',
+    tooBig: 'Audio files are limited to 10 MB.',
+  },
+} as const
+
+type MediaKind = keyof typeof MEDIA
+
+function mediaType(file: File, kind: MediaKind): string | null {
+  const raw = (file.type || '').toLowerCase().split(';')[0].trim()
+  const ext = file.name.split('.').pop()?.toLowerCase() ?? ''
+  return kind === 'image' ? (IMAGE_TYPES[raw] ?? IMAGE_EXT[ext] ?? null) : (AUDIO_TYPES[raw] ?? AUDIO_EXT[ext] ?? null)
+}
+
+async function putJpMedia(c: Context<AppContext>, kind: MediaKind) {
+  const bucket = c.env.FILES
+  if (!bucket) return c.json({ error: 'storage_missing', message: 'No file storage is attached yet. Add R2 storage named FILES and redeploy.' }, 503)
+  const db = c.get('db')
+  const owner = c.get('user').sub
+  const cardId = c.req.param('id')
+  const existing = await db
+    .prepare(`SELECT image_key, audio_key FROM jp_cards WHERE owner_sub = ? AND id = ?`)
+    .bind(owner, cardId)
+    .first<{ image_key: string | null; audio_key: string | null }>()
+  if (!existing) return c.json({ error: 'Not found.' }, 404)
+  const spec = MEDIA[kind]
+  const form = await c.req.formData()
+  const file = form.get('file')
+  const contentType = file instanceof File ? mediaType(file, kind) : null
+  if (!(file instanceof File) || !contentType) return c.json({ error: spec.error }, 400)
+  if (file.size === 0) return c.json({ error: 'Choose a file that is not empty.' }, 400)
+  if (file.size > spec.max) return c.json({ error: spec.tooBig }, 400)
+  const previous = kind === 'image' ? existing.image_key : existing.audio_key
+  const key = `${owner}/jp-cards/${cardId}/${kind}/${crypto.randomUUID()}`
+  await bucket.put(key, file.stream(), { httpMetadata: { contentType } })
+  await db.prepare(`UPDATE jp_cards SET ${spec.column} = ? WHERE owner_sub = ? AND id = ?`).bind(key, owner, cardId).run()
+  if (previous) await bucket.delete(previous)
+  return privateJson(c, { ok: true })
+}
+
+async function getJpMedia(c: Context<AppContext>, kind: MediaKind) {
+  const bucket = c.env.FILES
+  if (!bucket) return c.json({ error: 'Not found.' }, 404)
+  const spec = MEDIA[kind]
+  const row = await c
+    .get('db')
+    .prepare(`SELECT ${spec.column} AS media_key FROM jp_cards WHERE owner_sub = ? AND id = ?`)
+    .bind(c.get('user').sub, c.req.param('id'))
+    .first<{ media_key: string | null }>()
+  if (!row?.media_key) return c.json({ error: 'Not found.' }, 404)
+  const object = await bucket.get(row.media_key)
+  if (!object) return c.json({ error: 'Not found.' }, 404)
+  return new Response(object.body, {
+    headers: {
+      'Content-Type': object.httpMetadata?.contentType ?? (kind === 'image' ? 'image/jpeg' : 'audio/mpeg'),
+      'Content-Length': String(object.size),
+      'Cache-Control': 'private, max-age=300',
+      'Accept-Ranges': 'bytes',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  })
+}
+
+japanese.put('/cards/:id/image', (c) => putJpMedia(c, 'image'))
+japanese.put('/cards/:id/audio', (c) => putJpMedia(c, 'audio'))
+japanese.get('/cards/:id/image', (c) => getJpMedia(c, 'image'))
+japanese.get('/cards/:id/audio', (c) => getJpMedia(c, 'audio'))
 
 japanese.post('/known', async (c) => {
   const db = c.get('db')

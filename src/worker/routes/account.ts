@@ -112,11 +112,17 @@ account.delete('/account/data', async (c) => {
   await clearUser(db, owner)
   // A fresh start also drops the Japanese cards, known words, saved texts and
   // reviews, so progress and the streak return to zero.
+  const media = await db
+    .prepare(`SELECT image_key, audio_key FROM jp_cards WHERE owner_sub = ?`)
+    .bind(owner)
+    .all<{ image_key: string | null; audio_key: string | null }>()
   await db.batch([
     db.prepare(`DELETE FROM jp_reviews WHERE owner_sub = ?`).bind(owner),
     db.prepare(`DELETE FROM jp_cards WHERE owner_sub = ?`).bind(owner),
     db.prepare(`DELETE FROM jp_known WHERE owner_sub = ?`).bind(owner),
     db.prepare(`DELETE FROM jp_sources WHERE owner_sub = ?`).bind(owner),
   ])
+  const keys = (media.results ?? []).flatMap((row) => [row.image_key, row.audio_key]).filter((key): key is string => Boolean(key))
+  if (c.env.FILES && keys.length) await c.env.FILES.delete(keys)
   return privateJson(c, { ok: true })
 })

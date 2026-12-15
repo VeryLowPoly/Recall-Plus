@@ -101,6 +101,13 @@ left out when the dictionary has no entry for it or no sentence uses it; the
 build prints those words. Keep the lists to common, everyday words, and add new
 words in the order a learner meets them.
 
+The Create tab (`/create`) has a form like Immerse: a target word, an example
+sentence, a description, and optional image and audio files. The word and
+sentence show on the front of the card in Review. The description, image and
+audio show on the back after Show answer. Files live in R2 and are removed when
+the card or the library is deleted. Custom cards are listed in Create and Words
+and are scheduled like every other Japanese card.
+
 ## Offline use
 
 A production build registers the service worker in `public/sw.js`. It keeps the

@@ -8,6 +8,7 @@ import { flushOffline } from './lib/offline/sync'
 import { applyTheme, readTheme } from './lib/theme'
 import { Spinner, ToastProvider } from './components/ui'
 import { ApiError, useMe } from './lib/api'
+import { CreateCard } from './pages/CreateCard'
 import { Deck } from './pages/Deck'
 import { Flashcards } from './pages/Flashcards'
 import { Immerse } from './pages/Immerse'
@@ -74,6 +75,7 @@ function Gate() {
         <Route path="decks/:id" element={<Deck />} />
         <Route path="read" element={<Immerse />} />
         <Route path="read/:id" element={<Read />} />
+        <Route path="create" element={<CreateCard />} />
         <Route path="jp/vocab" element={<Vocabulary />} />
         <Route path="jp/vocab/:id" element={<VocabularyGroup />} />
         <Route path="jp/words" element={<Words />} />

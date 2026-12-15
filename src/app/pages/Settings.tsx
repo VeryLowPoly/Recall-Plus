@@ -105,7 +105,7 @@ export function Settings() {
         <ul className="mt-3 divide-y divide-line rounded-card bg-surface shadow-card">
           {[
             ['Database', me.capabilities.database, 'D1 via the DB binding'],
-            ['Card images', me.capabilities.files, 'R2 via the FILES binding'],
+            ['Card files', me.capabilities.files, 'R2 via the FILES binding (images and audio)'],
             ['Sign in with Freebuff', me.capabilities.auth === 'freebuff', 'FREEBUFF_CLIENT_ID'],
           ].map(([label, ok, detail]) => (
             <li key={label as string} className="flex h-13 items-center gap-3 px-4">
@@ -166,7 +166,7 @@ export function Settings() {
       </section>
 
       <ConfirmDialog open={confirm === 'reset'} onClose={() => setConfirm(null)} onConfirm={() => reset.mutate(undefined)} loading={reset.isPending} title="Restore sample decks?" description="Your current decks and progress are replaced." confirmLabel="Restore" />
-      <ConfirmDialog open={confirm === 'clear'} onClose={() => setConfirm(null)} onConfirm={() => clear.mutate(undefined)} loading={clear.isPending} title="Clear your library?" description="Every deck, card, image and session is deleted." confirmLabel="Clear everything" />
+      <ConfirmDialog open={confirm === 'clear'} onClose={() => setConfirm(null)} onConfirm={() => clear.mutate(undefined)} loading={clear.isPending} title="Clear your library?" description="Every deck, card, image, audio file and session is deleted." confirmLabel="Clear everything" />
     </div>
   )
 }
